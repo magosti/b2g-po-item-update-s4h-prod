@@ -33,24 +33,30 @@
         else ()"/>
     <xsl:variable name="Statuses" select="for $p in $Parts return substring(substring-after($p, 'HTTP/1.1 '), 1, 3)"/>
     <xsl:variable name="OkCount" select="count($Statuses[starts-with(., '2')])"/>
+    <xsl:variable name="ValidRows" select="$Rows[po:isValid(., $SeparatorRegex)]"/>
 
     <xsl:template match="/">
         <xsl:value-of select="concat(
             'PO Item Update - result', $NL,
-            'Rows sent: ', count($Rows), $NL,
+            'Rows received: ', count($Rows), $NL,
+            'Rows invalid (not sent): ', count($Rows) - count($ValidRows), $NL,
+            'Rows sent: ', count($ValidRows), $NL,
             'Rows updated: ', $OkCount, $NL,
-            'Rows in error: ', count($Rows) - $OkCount, $NL)"/>
-        <xsl:if test="count($Parts) != count($Rows)">
-            <xsl:value-of select="concat('WARNING: ', count($Parts), ' change set responses received for ', count($Rows), ' rows.', $NL)"/>
+            'Rows in error: ', count($ValidRows) - $OkCount, $NL)"/>
+        <xsl:if test="count($Parts) != count($ValidRows)">
+            <xsl:value-of select="concat('WARNING: ', count($Parts), ' change set responses received for ', count($ValidRows), ' rows sent.', $NL)"/>
         </xsl:if>
         <xsl:value-of select="concat($NL, 'Row;PurchaseOrder;PurchaseOrderItem;', $TargetField, ';HTTPStatus;Result;Message', $NL)"/>
         <xsl:for-each select="$Rows">
             <xsl:variable name="i" select="position()"/>
             <xsl:variable name="Fields" select="po:fields(., $SeparatorRegex)"/>
-            <xsl:variable name="Part" select="string($Parts[$i])"/>
-            <xsl:variable name="Status" select="string($Statuses[$i])"/>
-            <xsl:variable name="Result" select="if ($Status = '') then 'NO RESPONSE' else if (starts-with($Status, '2')) then 'OK' else 'ERROR'"/>
-            <xsl:variable name="Message" select="if ($Result = 'ERROR') then po:clean(substring-before(substring-after($Part, '&quot;message&quot;:&quot;'), '&quot;')) else ''"/>
+            <xsl:variable name="Valid" select="po:isValid(., $SeparatorRegex)"/>
+            <!-- Change set responses come back in request order; only valid rows were sent -->
+            <xsl:variable name="k" select="count($Rows[position() le $i][po:isValid(., $SeparatorRegex)])"/>
+            <xsl:variable name="Part" select="if ($Valid) then string($Parts[$k]) else ''"/>
+            <xsl:variable name="Status" select="if ($Valid) then string($Statuses[$k]) else ''"/>
+            <xsl:variable name="Result" select="if (not($Valid)) then 'INVALID' else if ($Status = '') then 'NO RESPONSE' else if (starts-with($Status, '2')) then 'OK' else 'ERROR'"/>
+            <xsl:variable name="Message" select="if ($Result = 'INVALID') then 'Row not sent: wrong format (expected 3 fields PurchaseOrder/PurchaseOrderItem/NewValue, max length 10/5/12)' else if ($Result = 'ERROR') then po:clean(substring-before(substring-after($Part, '&quot;message&quot;:&quot;'), '&quot;')) else ''"/>
             <xsl:value-of select="concat($i, ';', $Fields[1], ';', $Fields[2], ';', $Fields[3], ';', $Status, ';', $Result, ';', $Message, $NL)"/>
         </xsl:for-each>
         <xsl:if test="empty($Parts)">
@@ -67,7 +73,17 @@
         <xsl:sequence select="(
             string($f[1]),
             if (matches($item, '^[0-9]{1,5}$')) then format-number(xs:integer($item), '00000') else $item,
-            upper-case(string($f[3])))"/>
+            string($f[3]))"/>
+    </xsl:function>
+
+    <xsl:function name="po:isValid" as="xs:boolean">
+        <xsl:param name="row" as="xs:string"/>
+        <xsl:param name="sepRegex" as="xs:string"/>
+        <xsl:variable name="f" select="po:fields($row, $sepRegex)"/>
+        <xsl:sequence select="count(tokenize($row, $sepRegex)) ge 3
+            and $f[1] != '' and string-length($f[1]) le 10
+            and $f[2] != '' and string-length($f[2]) le 5
+            and string-length($f[3]) le 12"/>
     </xsl:function>
 
     <xsl:function name="po:regex" as="xs:string">

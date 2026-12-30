@@ -6,7 +6,8 @@
           exchange property TargetField    = PurchaseOrderItem field to update (default YY1_ODM_PDI)
   Output: $batch body with ONE change set per row
           (API_PURCHASEORDER_2 constraint: only one request and one purchase order per change set).
-  A row with a wrong format stops the flow (Exception Subprocess) before any update is sent to S/4HANA.
+  Rows with a wrong format are skipped (reported as INVALID in the response); the value is sent as is.
+  If no valid row exists the flow stops (Exception Subprocess) without calling S/4HANA.
 -->
 <xsl:stylesheet version="2.0"
     xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
@@ -28,15 +29,13 @@
     <xsl:variable name="Rows" select="tokenize(string($InputRows), '\r?\n')[normalize-space(.) != '']"/>
 
     <xsl:template match="/">
-        <xsl:if test="empty($Rows)">
-            <xsl:message terminate="yes">PO Item Update: no rows found in the request body (expected PurchaseOrder;PurchaseOrderItem;NewValue).</xsl:message>
+        <xsl:if test="empty($Rows[po:isValid(., $SeparatorRegex)])">
+            <xsl:message terminate="yes" select="concat('PO Item Update: no valid rows found in the request body (expected PurchaseOrder', $Separator, 'PurchaseOrderItem', $Separator, 'NewValue, max length 10/5/12).')"/>
         </xsl:if>
         <xsl:for-each select="$Rows">
             <xsl:variable name="RowNo" select="position()"/>
             <xsl:variable name="Fields" select="po:fields(., $SeparatorRegex)"/>
-            <xsl:if test="not(po:isValid(., $SeparatorRegex))">
-                <xsl:message terminate="yes" select="concat('PO Item Update: row ', $RowNo, ' is not valid (expected PurchaseOrder', $Separator, 'PurchaseOrderItem', $Separator, 'NewValue, max length 10/5/12): ', normalize-space(.))"/>
-            </xsl:if>
+            <xsl:if test="po:isValid(., $SeparatorRegex)">
             <xsl:variable name="ChangeSet" select="concat('changeset_', $RowNo)"/>
             <xsl:value-of select="concat(
                 '--', $BatchBoundary, $CRLF,
@@ -53,11 +52,12 @@
                 $CRLF,
                 '{&quot;', $TargetField, '&quot;:&quot;', po:json($Fields[3]), '&quot;}', $CRLF,
                 '--', $ChangeSet, '--', $CRLF)"/>
+            </xsl:if>
         </xsl:for-each>
         <xsl:value-of select="concat('--', $BatchBoundary, '--', $CRLF)"/>
     </xsl:template>
 
-    <!-- Returns (PurchaseOrder, PurchaseOrderItem padded to 5 digits, NewValue upper case) -->
+    <!-- Returns (PurchaseOrder, PurchaseOrderItem padded to 5 digits, NewValue as is) -->
     <xsl:function name="po:fields" as="xs:string*">
         <xsl:param name="row" as="xs:string"/>
         <xsl:param name="sepRegex" as="xs:string"/>
@@ -66,7 +66,7 @@
         <xsl:sequence select="(
             string($f[1]),
             if (matches($item, '^[0-9]{1,5}$')) then format-number(xs:integer($item), '00000') else $item,
-            upper-case(string($f[3])))"/>
+            string($f[3]))"/>
     </xsl:function>
 
     <xsl:function name="po:isValid" as="xs:boolean">

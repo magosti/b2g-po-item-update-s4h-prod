@@ -23,8 +23,9 @@ Exception Subprocess: Set_Error_Response (HTTP 500, text/plain con MPL ID ed err
    Ogni change set è
    `PATCH PurchaseOrderItem(PurchaseOrder='…',PurchaseOrderItem='…')` con body `{"YY1_ODM_PDI":"…"}`.
    - Le righe vuote vengono ignorate.
-   - La posizione numerica viene completata a 5 cifre (`10` → `00010`) e il valore viene convertito in maiuscolo.
-   - Una riga malformata interrompe il flusso **prima** di chiamare S/4: servono almeno 3 campi, PO di 1–10 caratteri, item di 1–5 caratteri e valore di massimo 12 caratteri.
+   - La posizione numerica viene completata a 5 cifre (`10` → `00010`). Il valore viene inviato **così com'è**, senza conversioni.
+   - Le righe malformate **non vengono inviate** e compaiono nella risposta come `INVALID`; le altre righe vengono comunque elaborate. Una riga è valida se ha almeno 3 campi, PO di 1–10 caratteri, item di 1–5 caratteri e valore di massimo 12 caratteri.
+   - Se nessuna riga è valida, il flusso termina con errore 500 senza chiamare S/4.
 3. Un GET sulla service root recupera il token CSRF. Il cookie di sessione viene mantenuto con *HTTP Session Handling = On Exchange*.
 4. Una POST unica su `$batch`. I change set sono indipendenti: un errore su una riga non blocca le altre.
 5. `XSLT_Batch_Response_to_Result.xsl` restituisce a Postman un riepilogo e l'esito di ogni riga.
@@ -58,10 +59,12 @@ Exception Subprocess: Set_Error_Response (HTTP 500, text/plain con MPL ID ed err
 4800000009;00010;000004000021
 ```
 
-Risposta (`text/plain`):
+Esempio di risposta (con una terza riga `4800000010;00010` senza valore) (`text/plain`):
 
 ```
 PO Item Update - result
+Rows received: 3
+Rows invalid (not sent): 1
 Rows sent: 2
 Rows updated: 1
 Rows in error: 1
@@ -69,14 +72,16 @@ Rows in error: 1
 Row;PurchaseOrder;PurchaseOrderItem;YY1_ODM_PDI;HTTPStatus;Result;Message
 1;4800000008;00010;000004000020;204;OK;
 2;4800000009;00010;000004000021;400;ERROR;<messaggio S/4>
+3;4800000010;00010;;;INVALID;Row not sent: wrong format (...)
 ```
 
 Il codice HTTP verso Postman è 200 anche quando ci sono righe in errore: va letta la colonna `Result`.
-Si ottiene 500 solo per errori tecnici, cioè input non valido, autenticazione, CSRF o timeout.
+Si ottiene 500 solo per errori tecnici (nessuna riga valida, autenticazione, CSRF, timeout).
 
 ## Note / punti da verificare al primo deploy
 
 - Con circa 500 righe il `$batch` può impiegare qualche minuto: in caso di timeout aumenta *S4 Timeout* oppure dividi l'input.
 - Non viene inviato `If-Match`, perché l'EDMX non dichiara ETag su PurchaseOrderItem. Se S/4 risponde `428 Precondition Required`, aggiungi l'header `If-Match: *` nella XSLT di richiesta.
+- Le XSLT e il flusso non sono ancora stati eseguiti su un tenant CPI: il primo test è da fare con poche righe.
 - Lo step XSLT Mapping e la riga *Delete* dei Content Modifier sono stati scritti a mano senza un export di riferimento. Se l'editor segnala qualcosa, basta riaprire e salvare lo step.
 - Il log level è *All events*: per la produzione conviene ridurlo dopo i test.
