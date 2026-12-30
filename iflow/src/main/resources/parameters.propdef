@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?><parameters><parameter>
+    <key/>
+    <name>Address</name>
+    <type>xsd:string</type>
+    <isRequired>false</isRequired>
+    <constraint/>
+    <description/>
+    <additionalMetadata/>
+  </parameter><parameter>
+    <key/>
+    <name>User Role</name>
+    <type>xsd:string</type>
+    <isRequired>false</isRequired>
+    <constraint/>
+    <description/>
+    <additionalMetadata/>
+  </parameter><parameter>
+    <key/>
+    <name>S4 Address</name>
+    <type>xsd:string</type>
+    <isRequired>false</isRequired>
+    <constraint/>
+    <description>Service root of API_PURCHASEORDER_2 (OData V4), must end with /</description>
+    <additionalMetadata/>
+  </parameter><parameter>
+    <key/>
+    <name>S4 Credential</name>
+    <type>xsd:string</type>
+    <isRequired>false</isRequired>
+    <constraint/>
+    <description>User Credentials alias (Security Material) of the S/4HANA communication user</description>
+    <additionalMetadata/>
+  </parameter><parameter>
+    <key/>
+    <name>S4 Timeout</name>
+    <type>xsd:integer</type>
+    <isRequired>false</isRequired>
+    <constraint/>
+    <description>Request timeout towards S/4HANA in milliseconds</description>
+    <additionalMetadata/>
+  </parameter><parameter>
+    <key/>
+    <name>S4 Target Field</name>
+    <type>xsd:string</type>
+    <isRequired>false</isRequired>
+    <constraint/>
+    <description>PurchaseOrderItem field updated with the third value of each row</description>
+    <additionalMetadata/>
+  </parameter><parameter>
+    <key/>
+    <name>Input Separator</name>
+    <type>xsd:string</type>
+    <isRequired>false</isRequired>
+    <constraint/>
+    <description>Field separator of the request rows</description>
+    <additionalMetadata/>
+  </parameter><param_references><reference attribute_category="Sender" attribute_id="/attrId::urlPath" attribute_uilabel="" param_key="Address"/><reference attribute_category="Sender" attribute_id="/attrId::userRole" attribute_uilabel="" param_key="User Role"/></param_references></parameters>

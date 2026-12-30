@@ -1,0 +1,9 @@
+#
+#Wed Dec 30 17:30:00 UTC 2026
+Address=/PO_Item_Update_for_Prod
+User\ Role=ESBMessaging.send
+S4\ Address=https\://my437735-api.s4hana.cloud.sap/sap/opu/odata4/sap/api_purchaseorder_2/srvd_a2x/sap/purchaseorder/0001/
+S4\ Credential=S4HCP_PO_Item_Update
+S4\ Timeout=600000
+S4\ Target\ Field=YY1_ODM_PDI
+Input\ Separator=;

@@ -1,0 +1,3 @@
+#Store metainfo properties
+#Wed Dec 30 17:30:00 UTC 2026
+description=Purchase Order Item Update for S4H Prod: text rows PurchaseOrder;PurchaseOrderItem;NewValue -> OData V4 $batch PATCH of PurchaseOrderItem.YY1_ODM_PDI (one change set per row)
