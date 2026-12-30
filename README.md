@@ -27,7 +27,7 @@ Exception Subprocess: Set_Error_Response (HTTP 500, text/plain con MPL ID ed err
    - Le righe malformate **non vengono inviate** e compaiono nella risposta come `INVALID`; le altre righe vengono comunque elaborate. Una riga è valida se ha almeno 3 campi, PO di 1–10 caratteri, item di 1–5 caratteri e valore di massimo 12 caratteri.
    - Se nessuna riga è valida, il flusso termina con errore 500 senza chiamare S/4.
 3. Un GET sulla service root recupera il token CSRF. Il cookie di sessione viene mantenuto con *HTTP Session Handling = On Exchange*.
-4. Una POST unica su `$batch`. I change set sono indipendenti: un errore su una riga non blocca le altre.
+4. Una POST unica su `$batch` con l'header `Prefer: odata.continue-on-error`. Così S/4 elabora tutti i change set anche se uno fallisce: un errore su una riga non blocca le altre.
 5. `XSLT_Batch_Response_to_Result.xsl` restituisce a Postman un riepilogo e l'esito di ogni riga.
 
 ## Parametri esternalizzati (Configure)
@@ -81,7 +81,7 @@ Si ottiene 500 solo per errori tecnici (nessuna riga valida, autenticazione, CSR
 ## Note / punti da verificare al primo deploy
 
 - Con circa 500 righe il `$batch` può impiegare qualche minuto: in caso di timeout aumenta *S4 Timeout* oppure dividi l'input.
-- Non viene inviato `If-Match`, perché l'EDMX non dichiara ETag su PurchaseOrderItem. Se S/4 risponde `428 Precondition Required`, aggiungi l'header `If-Match: *` nella XSLT di richiesta.
-- Le XSLT e il flusso non sono ancora stati eseguiti su un tenant CPI: il primo test è da fare con poche righe.
+- Non viene inviato `If-Match`: nell'EDMX non ci sono annotazioni ETag/`OptimisticConcurrency` e la documentazione non lo richiede. Se S/4 risponde `428 Precondition Required`, aggiungi l'header `If-Match: *` nella XSLT di richiesta.
+- Le XSLT e il flusso non sono ancora stati eseguiti su un tenant CPI. Fai il primo test con poche righe, di cui una volutamente errata (es. PO inesistente) **in mezzo**: le righe successive devono risultare `OK`. Se invece risultano `NO RESPONSE`, S/4 non rispetta `continue-on-error` e conviene dividere l'input.
 - Lo step XSLT Mapping e la riga *Delete* dei Content Modifier sono stati scritti a mano senza un export di riferimento. Se l'editor segnala qualcosa, basta riaprire e salvare lo step.
 - Il log level è *All events*: per la produzione conviene ridurlo dopo i test.
